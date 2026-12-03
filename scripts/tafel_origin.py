@@ -158,7 +158,10 @@ def add_fit(op, exporter, graph_template, options, potential, result, style):
     if layer.label("Legend") is not None:
         layer.label("Legend").remove()
     exporter._apply_thesis_style(layer, style, measured=False)
-    exporter._prepare_fit(layer, result, fit_x, fit_y, style)
+    observations = exporter._fit_observations(potential, result)
+    observed_y = [value for _, _, y in observations for value in (float(y.min()), float(y.max()))]
+    exporter._prepare_fit(layer, result, fit_x, fit_y + observed_y, style)
+    exporter._add_fit_observations(layer, data.get_book(), observations, style)
     layout = style["layout"]
     width = layout["plot_frame_percent_of_page"]["width"]
     offset = layout["origin_y_title_offset_percent_of_reference_plot_width"]
@@ -234,7 +237,7 @@ def split_project(args, analyzer, exporter):
             for name, count in originals.items():
                 assert len(op.find_graph(name)[0].plot_list()) == count, name
             for sample, measured, fitted, book, count, result in artifacts:
-                for name, expected in ((measured, 1), (fitted, 5)):
+                for name, expected in ((measured, 1), (fitted, 7)):
                     assert len(op.find_graph(name)[0].plot_list()) == expected, name
                 summary = op.find_sheet("w", f"[{book}]Results")
                 saved = dict(zip(summary.to_list(0), summary.to_list(1)))
@@ -265,6 +268,9 @@ def main():
     sys.path.insert(0, str(find_analyzer(args.analyzer_dir)))
     import tafel_analyzer as analyzer
     import tafel_origin_export as exporter
+
+    if not callable(getattr(exporter, "_add_fit_observations", None)):
+        raise RuntimeError("Use the Tafel analyzer version that supports measured fit observations.")
 
     if args.mode == "split":
         split_project(args, analyzer, exporter)
